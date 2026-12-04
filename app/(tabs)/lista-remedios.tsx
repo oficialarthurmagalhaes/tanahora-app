@@ -148,7 +148,7 @@ export default function ListaMedicamentos() {
                 <Ionicons name="alarm-outline" size={22} color="#5C6BC0" />
                 <Text style={styles.botaoTestarText}>Testar alarme</Text>
               </TouchableOpacity>
-            ) : null
+            ) : undefined
           }
         />
       )}

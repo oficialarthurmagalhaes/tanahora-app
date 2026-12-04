@@ -1,7 +1,7 @@
 import { FontAwesome5, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Animated, Dimensions, PanResponder, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -17,30 +17,29 @@ const MAX_SLIDE = TRACK_WIDTH - THUMB_WIDTH - TRACK_PADDING * 2;
 
 /** Botão de deslizar para confirmar que tomou o remédio. */
 function DeslizarParaConfirmar({ onConfirmar, desativado }: { onConfirmar: () => void; desativado?: boolean }) {
-  const x = useRef(new Animated.Value(0)).current;
-  const confirmarRef = useRef(onConfirmar);
-  useEffect(() => {
-    confirmarRef.current = onConfirmar;
-  }, [onConfirmar]);
+  const [x] = useState(() => new Animated.Value(0));
+  const [chegouAoFim, setChegouAoFim] = useState(false);
 
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderMove: (_, g) => x.setValue(Math.max(0, Math.min(MAX_SLIDE, g.dx))),
-        onPanResponderRelease: (_, g) => {
-          if (g.dx >= MAX_SLIDE * 0.85) {
-            Animated.timing(x, { toValue: MAX_SLIDE, duration: 100, useNativeDriver: false }).start(() =>
-              confirmarRef.current()
-            );
-          } else {
-            Animated.spring(x, { toValue: 0, useNativeDriver: false }).start();
-          }
-        },
-      }),
-    [x]
+  const [pan] = useState(() =>
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderMove: (_, g) => x.setValue(Math.max(0, Math.min(MAX_SLIDE, g.dx))),
+      onPanResponderRelease: (_, g) => {
+        if (g.dx >= MAX_SLIDE * 0.85) {
+          Animated.timing(x, { toValue: MAX_SLIDE, duration: 100, useNativeDriver: false }).start(() =>
+            setChegouAoFim(true)
+          );
+        } else {
+          Animated.spring(x, { toValue: 0, useNativeDriver: false }).start();
+        }
+      },
+    })
   );
+
+  useEffect(() => {
+    if (chegouAoFim) onConfirmar();
+  }, [chegouAoFim, onConfirmar]);
 
   return (
     <View style={styles.track} pointerEvents={desativado ? "none" : "auto"}>

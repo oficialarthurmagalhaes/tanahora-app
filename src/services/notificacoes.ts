@@ -1,3 +1,5 @@
+// O plugin import/namespace não enxerga os enums reexportados pelo expo-notifications (o tsc enxerga).
+/* eslint-disable import/namespace */
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import type { Medicamento } from "../types/medicamento";
