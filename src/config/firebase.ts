@@ -34,8 +34,12 @@ const app = getApps()[0] ?? initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 
 // No celular a sessão fica só na memória (o login anônimo é refeito a cada abertura do app).
-export const auth: Auth =
-  Platform.OS === "web" || jaIniciado ? getAuth(app) : initializeAuth(app, { persistence: inMemoryPersistence });
+// Sem as chaves no .env.local o Auth lança erro ao iniciar, então só criamos com o Firebase configurado.
+export const auth: Auth | null = !firebaseConfigurado
+  ? null
+  : Platform.OS === "web" || jaIniciado
+    ? getAuth(app)
+    : initializeAuth(app, { persistence: inMemoryPersistence });
 
 /**
  * As regras do Firestore só liberam acesso para quem está logado.
@@ -43,6 +47,10 @@ export const auth: Auth =
  * No console do Firebase: Authentication > Método de login > Anônimo > Ativar.
  */
 export const authPronta: Promise<void> = new Promise((resolve, reject) => {
+  if (!auth) {
+    reject(new Error("Firebase não configurado (.env.local)."));
+    return;
+  }
   const parar = onAuthStateChanged(auth, (usuario) => {
     if (usuario) {
       parar();

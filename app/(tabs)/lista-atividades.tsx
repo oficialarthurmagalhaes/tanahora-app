@@ -1,221 +1,321 @@
-import React, { useEffect, useState } from "react";
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from "@expo/vector-icons";
-import { useNavigation, useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-// Firebase
-import { collection, onSnapshot, query, orderBy, doc, updateDoc } from "firebase/firestore";
-import { aposLogin, authPronta, db } from "@/src/config/firebase";
+import { Rodape, useEspacoDoRodape } from "@/src/components/Rodape";
+import {
+  adicionarExercicio,
+  type Exercicio,
+  hoje,
+  marcarExercicio,
+  ouvirExercicios,
+  removerExercicio,
+} from "@/src/services/exercicios";
 
-interface Exercicio {
-  id: string;
-  nome: string;
-  duracaoReps: string;
-  descricao: string;
-  concluido?: boolean;
+function avisar(titulo: string, mensagem: string) {
+  if (Platform.OS === "web") window.alert(`${titulo}\n\n${mensagem}`);
+  else Alert.alert(titulo, mensagem);
+}
+
+function confirmar(titulo: string, mensagem: string, aoConfirmar: () => void) {
+  if (Platform.OS === "web") {
+    if (window.confirm(`${titulo}\n\n${mensagem}`)) aoConfirmar();
+    return;
+  }
+  Alert.alert(titulo, mensagem, [
+    { text: "Cancelar", style: "cancel" },
+    { text: "Apagar", style: "destructive", onPress: aoConfirmar },
+  ]);
 }
 
 export default function ListaExercicios() {
+  const navigation = useNavigation();
+  const espacoRodape = useEspacoDoRodape();
+  const insets = useSafeAreaInsets();
   const [exercicios, setExercicios] = useState<Exercicio[]>([]);
   const [loading, setLoading] = useState(true);
-  const router = useRouter();
-  const navigation = useNavigation();
+  const [erro, setErro] = useState(false);
 
-  useEffect(() => {
-    // Buscando da coleção de exercícios
-    return aposLogin(() => {
-      const q = query(collection(db, "exercicios"), orderBy("createdAt", "desc"));
-    
-      const unsubscribe = onSnapshot(q, (querySnapshot) => {
-        const lista: Exercicio[] = [];
-        querySnapshot.forEach((doc) => {
-          lista.push({ id: doc.id, ...doc.data() } as Exercicio);
-        });
-        setExercicios(lista);
-        setLoading(false);
-      }, (error) => {
-        console.error("Erro ao buscar exercícios:", error);
-        setLoading(false);
+  const [formAberto, setFormAberto] = useState(false);
+  const [nome, setNome] = useState("");
+  const [duracaoReps, setDuracaoReps] = useState("");
+  const [descricao, setDescricao] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(
+    () =>
+      ouvirExercicios(
+        (lista) => {
+          setExercicios(lista);
+          setErro(false);
+          setLoading(false);
+        },
+        () => {
+          setErro(true);
+          setLoading(false);
+        },
+      ),
+    [],
+  );
+
+  const dia = hoje();
+  const feitos = exercicios.filter((e) => e.concluidoEm === dia).length;
+
+  const alternar = (item: Exercicio) => {
+    marcarExercicio(item, item.concluidoEm !== dia).catch((e) => {
+      console.error("Erro ao atualizar exercício:", e);
+      avisar("Erro", "Não foi possível atualizar o exercício.");
+    });
+  };
+
+  const apagar = (item: Exercicio) =>
+    confirmar("Apagar exercício", `Deseja apagar "${item.nome}"?`, () => {
+      removerExercicio(item.id).catch((e) => {
+        console.error("Erro ao apagar exercício:", e);
+        avisar("Erro", "Não foi possível apagar o exercício.");
       });
-      return unsubscribe;
-    }, () => setLoading(false));
-  }, []);
+    });
 
-  const toggleExercicio = async (item: Exercicio) => {
+  const fecharForm = () => {
+    setFormAberto(false);
+    setNome("");
+    setDuracaoReps("");
+    setDescricao("");
+  };
+
+  const salvar = async () => {
+    if (!nome.trim() || !duracaoReps.trim()) {
+      avisar("Erro", "Preencha o nome e a duração ou repetições.");
+      return;
+    }
+    setSalvando(true);
     try {
-      await authPronta;
-      const docRef = doc(db, "exercicios", item.id);
-      await updateDoc(docRef, { concluido: !item.concluido });
+      await adicionarExercicio({ nome: nome.trim(), duracaoReps: duracaoReps.trim(), descricao: descricao.trim() });
+      fecharForm();
     } catch (e) {
-      console.error("Erro ao atualizar status:", e);
+      console.error("Erro ao adicionar exercício:", e);
+      avisar("Erro", "Não foi possível salvar o exercício.");
+    } finally {
+      setSalvando(false);
     }
   };
 
-  const renderItem = ({ item }: { item: Exercicio }) => (
-    <View style={styles.cardItem}>
-      <TouchableOpacity onPress={() => toggleExercicio(item)} style={styles.checkContainer}>
-        <Ionicons 
-          name={item.concluido ? "checkmark-circle" : "ellipse-outline"} 
-          size={35} 
-          color={item.concluido ? "#4CAF50" : "#333"} 
-        />
+  const renderItem = ({ item }: { item: Exercicio }) => {
+    const feito = item.concluidoEm === dia;
+    return (
+      <TouchableOpacity
+        style={[styles.cardItem, feito && styles.cardFeito]}
+        onPress={() => alternar(item)}
+        onLongPress={() => apagar(item)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: feito }}
+        accessibilityLabel={`${item.nome}, ${item.duracaoReps}`}
+        accessibilityHint="Toque para marcar como feito. Segure para apagar."
+      >
+        <View style={[styles.check, feito && styles.checkFeito]}>
+          {feito ? <Ionicons name="checkmark" size={40} color="white" /> : null}
+        </View>
+        <View style={styles.cardTextContainer}>
+          <Text style={styles.cardTitle}>
+            {item.nome} ({item.duracaoReps})
+          </Text>
+          {item.descricao ? <Text style={styles.cardSubtitle}>{item.descricao}</Text> : null}
+        </View>
       </TouchableOpacity>
-      
-      <View style={styles.cardTextContainer}>
-        <Text style={styles.cardTitle}>{item.nome} <Text style={styles.cardDetail}>({item.duracaoReps})</Text></Text>
-        <Text style={styles.cardSubtitle}>{item.descricao}</Text>
-      </View>
-    </View>
-  );
+    );
+  };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar style="auto" />
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+      <StatusBar style="dark" />
 
-<View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back-outline" size={30} color="black" />
-        </TouchableOpacity>
+      <TouchableOpacity style={styles.voltar} onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
+        <Ionicons name="arrow-back-outline" size={30} color="black" />
+      </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>MEUS EXERCÍCIOS</Text>
-        
-        <TouchableOpacity style={styles.botaoCadastrarRemedio} onPress={() => router.navigate('/')}>
-          <MaterialCommunityIcons name="plus" size={50} color="white" />
-        </TouchableOpacity>
+      <View style={styles.header}>
+        <Text style={styles.titulo}>TREINO DE HOJE</Text>
+        <Text style={styles.subtitulo}>SUA ROTINA DIÁRIA</Text>
+        {exercicios.length > 0 ? (
+          <Text style={styles.progresso}>
+            {feitos} de {exercicios.length} feitos
+          </Text>
+        ) : null}
       </View>
 
-      <Text style={styles.subGreeting}>Sua rotina de hoje:</Text>
-
       {loading ? (
-        <ActivityIndicator size="large" color="#E53935" style={{ marginTop: 50 }} />
+        <ActivityIndicator size="large" color="#7DB37D" style={{ marginTop: 50 }} />
       ) : (
         <FlatList
           data={exercicios}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: espacoRodape + 70 }]}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>Nenhum exercício para hoje.</Text>
+            <Text style={styles.emptyText}>
+              {erro
+                ? "Não foi possível carregar os exercícios."
+                : "Nenhum exercício ainda.\nToque em ADICIONAR EXERCÍCIO."}
+            </Text>
+          }
+          ListFooterComponent={
+            exercicios.length > 0 ? <Text style={styles.dica}>Segure um exercício para apagar.</Text> : undefined
           }
         />
       )}
-      <View style={styles.footer}>
-        <TouchableOpacity 
-          style={styles.footerItem} 
-          onPress={() => router.navigate('/(tabs)/lista-atividades')}
-        >
-          <FontAwesome5 name="dumbbell" size={28} color="black" />
-          <Text style={styles.footerText}>ATIVIDADE</Text>
-        </TouchableOpacity>
 
-        <View style={styles.divider} />
-        
-        <TouchableOpacity style={styles.footerItem}>
-          <Ionicons name="water-outline" size={30} color="black" />
-          <Text style={styles.footerText}>ÁGUA</Text>
-        </TouchableOpacity>
-      </View>
+      <Rodape
+        ativo="atividade"
+        centro={
+          <TouchableOpacity
+            style={styles.botaoAdicionar}
+            onPress={() => setFormAberto(true)}
+            accessibilityLabel="Adicionar exercício"
+          >
+            <Text style={styles.botaoAdicionarTexto}>ADICIONAR{"\n"}EXERCÍCIO</Text>
+          </TouchableOpacity>
+        }
+      />
+
+      <Modal visible={formAberto} transparent animationType="slide" onRequestClose={fecharForm}>
+        <KeyboardAvoidingView style={styles.modalFundo} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <View style={[styles.modalCaixa, { paddingBottom: 20 + insets.bottom }]}>
+            <Text style={styles.modalTitulo}>NOVO EXERCÍCIO</Text>
+
+            <Text style={styles.label}>NOME</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Ex: Caminhada leve"
+              value={nome}
+              onChangeText={setNome}
+              autoCapitalize="sentences"
+            />
+
+            <Text style={styles.label}>DURAÇÃO OU REPETIÇÕES</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Ex: 15min ou 10 reps"
+              value={duracaoReps}
+              onChangeText={setDuracaoReps}
+            />
+
+            <Text style={styles.label}>DESCRIÇÃO (OPCIONAL)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Ex: Inicie o dia com movimento."
+              value={descricao}
+              onChangeText={setDescricao}
+            />
+
+            <View style={styles.modalBotoes}>
+              <TouchableOpacity style={styles.modalCancelar} onPress={fecharForm}>
+                <Text style={styles.modalCancelarTexto}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalSalvar, salvando && { opacity: 0.6 }]}
+                onPress={salvar}
+                disabled={salvando}
+              >
+                <Text style={styles.modalSalvarTexto}>{salvando ? "SALVANDO..." : "SALVAR"}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F5F7FA" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    backgroundColor: "#FFECC7",
-    paddingBottom: 25,
-    borderBottomLeftRadius: 25,
-    borderBottomRightRadius: 25},
-    headerTitle: { fontSize: 22, fontWeight: "bold", color: "#333" },
-    sosButton: {
-    backgroundColor: "#E53935",
-    width: 65,
-    height: 65,
-    borderRadius: 32.5,
-    justifyContent: "center",
-    alignItems: "center",
-    elevation: 4,
-  },
-    botaoCadastrarRemedio: {
-    backgroundColor: "#E53935",
-    width: 60,
-    height: 60,
-    borderRadius: 35,
-    justifyContent: "center",
-    alignItems: "center",
-    elevation: 5,
-  },
-  sosText: { color: "white", fontWeight: "bold", fontSize: 16 },
-  greetingContainer: { flex: 1, marginLeft: 15 },
-  greetingTitle: { fontSize: 22, color: "#333" },
-  userName: { fontSize: 26, fontWeight: "bold", color: "#333" },
-  backCircle: {
-    width: 55,
-    height: 55,
-    borderRadius: 27.5,
-    backgroundColor: "white",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  subGreeting: {
-    fontSize: 18,
-    textAlign: "center",
-    marginVertical: 15,
-    color: "#444",
-    fontWeight: "500",
-  },
-  listContent: { paddingHorizontal: 20, paddingBottom: 160 },
+  container: { flex: 1, backgroundColor: "white" },
+  voltar: { alignSelf: "flex-start", marginLeft: 10, marginTop: 5, padding: 5 },
+  header: { alignItems: "center", paddingBottom: 10 },
+  titulo: { fontSize: 38, fontWeight: "900", color: "#111" },
+  subtitulo: { fontSize: 26, color: "#222", marginTop: 2 },
+  progresso: { fontSize: 16, color: "#555", marginTop: 6 },
+  listContent: { paddingHorizontal: 16, paddingTop: 5 },
   cardItem: {
     flexDirection: "row",
     backgroundColor: "white",
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 12,
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 14,
     alignItems: "center",
-    elevation: 2,
+    elevation: 3,
     shadowColor: "#000",
-    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
     shadowRadius: 4,
   },
-  checkContainer: { marginRight: 15 },
-  cardTextContainer: { flex: 1 },
-  cardTitle: { fontSize: 17, fontWeight: "bold", color: "#222" },
-  cardDetail: { fontWeight: "normal", color: "#555" },
-  cardSubtitle: { fontSize: 14, color: "#777", marginTop: 2 },
-  emptyText: { textAlign: "center", marginTop: 50, color: "#999" },
-  
-  floatingButtonContainer: {
-    position: 'absolute',
-    bottom: 100,
-    alignSelf: 'center',
-    zIndex: 10
-  },
-  floatingButton: {
-    backgroundColor: '#7DB37D',
-    paddingVertical: 12,
-    paddingHorizontal: 25,
-    borderRadius: 30,
-    elevation: 3,
-  },
-  floatingButtonText: { color: 'white', fontWeight: 'bold', fontSize: 15 },
-
-  footer: {
-    flexDirection: "row",
-    height: 80,
-    backgroundColor: "#FFD180", // Laranja da Home
-    position: "absolute",
-    bottom: 0,
-    width: "100%",
+  cardFeito: { backgroundColor: "#F1F8E9" },
+  check: {
+    width: 64,
+    height: 64,
+    borderRadius: 14,
+    backgroundColor: "#ECEFF1",
+    borderWidth: 2,
+    borderColor: "#B0BEC5",
+    justifyContent: "center",
     alignItems: "center",
+    marginRight: 15,
   },
-  footerItem: { flex: 1, alignItems: "center", justifyContent: "center" },
-  footerText: { fontSize: 14, fontWeight: "bold", marginTop: 5 },
-  divider: { width: 1, height: "60%", backgroundColor: "#333", opacity: 0.2 },
+  checkFeito: { backgroundColor: "#4CAF50", borderColor: "#4CAF50" },
+  cardTextContainer: { flex: 1 },
+  cardTitle: { fontSize: 18, fontWeight: "bold", color: "#222" },
+  cardSubtitle: { fontSize: 16, color: "#444", marginTop: 3 },
+  emptyText: { textAlign: "center", marginTop: 50, color: "#777", fontSize: 18, lineHeight: 28 },
+  dica: { textAlign: "center", color: "#888", fontSize: 14, marginTop: 4 },
+  botaoAdicionar: {
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    backgroundColor: "#7DB37D",
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 4,
+    borderColor: "white",
+    elevation: 6,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 5,
+  },
+  botaoAdicionarTexto: { color: "white", fontWeight: "bold", fontSize: 14, textAlign: "center" },
+  modalFundo: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" },
+  modalCaixa: {
+    backgroundColor: "#F5F7FA",
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    padding: 20,
+  },
+  modalTitulo: { fontSize: 24, fontWeight: "bold", textAlign: "center", marginBottom: 10 },
+  label: { fontSize: 16, fontWeight: "800", color: "#222", marginTop: 10, marginBottom: 6, marginLeft: 5 },
+  input: {
+    backgroundColor: "white",
+    borderRadius: 15,
+    padding: 16,
+    fontSize: 18,
+    borderWidth: 1,
+    borderColor: "#ddd",
+  },
+  modalBotoes: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 15, marginTop: 20 },
+  modalCancelar: { padding: 14 },
+  modalCancelarTexto: { fontSize: 18, color: "#333" },
+  modalSalvar: { backgroundColor: "#7DB37D", paddingVertical: 14, paddingHorizontal: 30, borderRadius: 12 },
+  modalSalvarTexto: { fontSize: 18, color: "white", fontWeight: "bold" },
 });
