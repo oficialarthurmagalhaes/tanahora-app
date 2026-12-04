@@ -44,3 +44,6 @@ app-example
 
 #config
 app/config/firebaseConfig.js
+
+# variáveis de ambiente (configuração do Firebase)
+.env

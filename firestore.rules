@@ -1,0 +1,15 @@
+rules_version = '2';
+// Regras de segurança do Firestore para o Tá na Hora!
+// Cada usuário só pode ler e escrever os próprios dados (users/{uid}/...).
+// Publique em: Console do Firebase > Firestore Database > Regras.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+      match /{colecao}/{documento} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+  }
+}
