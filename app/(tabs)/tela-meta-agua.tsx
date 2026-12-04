@@ -1,11 +1,12 @@
-import { FontAwesome5, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useNavigation, useRouter } from "expo-router";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useNavigation } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { type ReactNode, useEffect, useState } from "react";
 import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Rodape } from "@/src/components/Rodape";
 import { aposLogin, authPronta, db } from "@/src/config/firebase";
 
 const META_ML = 2000;
@@ -24,7 +25,6 @@ function formatarLitros(ml: number) {
 
 export default function MetaAgua() {
   const navigation = useNavigation();
-  const router = useRouter();
   const [consumidoMl, setConsumidoMl] = useState(0);
   const [hoje] = useState(chaveDoDia);
   const [outroAberto, setOutroAberto] = useState(false);
@@ -69,7 +69,7 @@ export default function MetaAgua() {
   const faltam = Math.max(0, META_ML - consumidoMl);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <StatusBar style="dark" />
 
       <TouchableOpacity style={styles.voltar} onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
@@ -121,17 +121,7 @@ export default function MetaAgua() {
         </TouchableOpacity>
       ) : null}
 
-      <View style={styles.footer}>
-        <TouchableOpacity style={styles.footerItem} onPress={() => router.navigate("/lista-atividades" as any)}>
-          <FontAwesome5 name="dumbbell" size={28} color="black" />
-          <Text style={styles.footerText}>ATIVIDADE</Text>
-        </TouchableOpacity>
-        <View style={styles.divider} />
-        <View style={styles.footerItem}>
-          <Ionicons name="water-outline" size={30} color="black" />
-          <Text style={styles.footerText}>ÁGUA</Text>
-        </View>
-      </View>
+      <Rodape ativo="agua" />
 
       <Modal visible={outroAberto} transparent animationType="fade" onRequestClose={() => setOutroAberto(false)}>
         <View style={styles.modalFundo}>
@@ -232,18 +222,6 @@ const styles = StyleSheet.create({
   status: { fontSize: 18, color: "#333", marginTop: 25, textAlign: "center", paddingHorizontal: 20 },
   zerar: { padding: 10 },
   zerarTexto: { fontSize: 16, color: "#666", textDecorationLine: "underline" },
-  footer: {
-    flexDirection: "row",
-    height: 80,
-    backgroundColor: "#FFD180",
-    position: "absolute",
-    bottom: 0,
-    width: "100%",
-    alignItems: "center",
-  },
-  footerItem: { flex: 1, alignItems: "center", justifyContent: "center" },
-  footerText: { fontSize: 14, fontWeight: "bold", marginTop: 5 },
-  divider: { width: 1, height: "60%", backgroundColor: "#333", opacity: 0.2 },
   modalFundo: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", alignItems: "center" },
   modalCaixa: { backgroundColor: "white", borderRadius: 20, padding: 25, width: "85%", alignItems: "center" },
   modalTitulo: { fontSize: 22, fontWeight: "bold", marginBottom: 15 },

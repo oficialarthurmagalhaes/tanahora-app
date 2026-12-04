@@ -1,16 +1,19 @@
-import {FontAwesome5, Ionicons, MaterialCommunityIcons,} from "@expo/vector-icons";
+import {FontAwesome5, MaterialCommunityIcons,} from "@expo/vector-icons";
 import { useNavigation, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {ScrollView, StyleSheet, Text, TouchableOpacity, View,} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+import { Rodape, useEspacoDoRodape } from "@/src/components/Rodape";
 
 export default function App() {
   //Para utilizar a navegação entre telas
   const router = useRouter();
   //Para utilizar a navegação para tela anterior
   const navigation = useNavigation();
+  const espacoRodape = useEspacoDoRodape();
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <StatusBar style="auto" />
 
       {/* Cabeçalho - Saudação e SOS */}
@@ -33,7 +36,7 @@ export default function App() {
       <Text style={styles.subGreeting}>Olá, Eva! Tudo pronto para hoje?</Text>
 
       {/* Menu Principal */}
-      <ScrollView contentContainerStyle={styles.menuList}>
+      <ScrollView contentContainerStyle={[styles.menuList, { paddingBottom: espacoRodape + 20 }]}>
         <MenuButton
           title="MEUS REMÉDIOS"
           subtitle="Horários e doses para tomar."
@@ -66,19 +69,7 @@ export default function App() {
         />
       </ScrollView>
 
-      <View style={styles.footer}>
-        <TouchableOpacity style={styles.footerItem} onPress={()=> router.navigate('/(tabs)/lista-atividades')}>
-          <FontAwesome5 name="dumbbell" size={28} color="black" />
-          <Text style={styles.footerText}>ATIVIDADE</Text>
-        </TouchableOpacity>
-
-        <View style={styles.divider} />
-        
-        <TouchableOpacity style={styles.footerItem} onPress={() => router.navigate("/tela-meta-agua" as any)}>
-          <Ionicons name="water-outline" size={30} color="black" />
-          <Text style={styles.footerText}>ÁGUA</Text>
-        </TouchableOpacity>
-      </View>
+      <Rodape />
     </SafeAreaView>
   );
 }
