@@ -15,7 +15,7 @@ export default function App() {
 
       {/* Cabeçalho - Saudação e SOS */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.sosButton}>
+        <TouchableOpacity style={styles.sosButton} onPress={() => router.navigate("/tela-sos" as any)}>
           <Text style={styles.sosText}>SOS</Text>
           <MaterialCommunityIcons name="plus-circle" size={24} color="white" />
         </TouchableOpacity>
