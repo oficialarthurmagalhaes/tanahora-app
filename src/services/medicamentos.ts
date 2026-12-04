@@ -23,6 +23,7 @@ function paraMedicamento(id: string, dados: Record<string, unknown>): Medicament
     dosagem: String(dados.dosagem ?? ""),
     horario: String(dados.horario ?? ""),
     intervaloHoras,
+    duracao: String(dados.duracao ?? "Uso contínuo"),
     intervalo: typeof dados.intervalo === "string" && dados.intervalo ? dados.intervalo : formatarIntervalo(intervaloHoras),
   };
 }

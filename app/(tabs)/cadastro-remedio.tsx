@@ -21,6 +21,7 @@ export default function CadastroMedicamento() {
   const [dosagem, setDosagem] = useState("");
   const [horario, setHorario] = useState("");
   const [intervaloHoras, setIntervaloHoras] = useState<number | null>(null);
+  const [duracao, setDuracao] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const successTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -67,6 +68,7 @@ export default function CadastroMedicamento() {
         horario: formatarHorario(horarioValido),
         intervaloHoras,
         intervalo: formatarIntervalo(intervaloHoras),
+        duracao: duracao.trim() || "Uso contínuo",
       });
 
       let aviso = "";
@@ -91,6 +93,7 @@ export default function CadastroMedicamento() {
       setDosagem("");
       setHorario("");
       setIntervaloHoras(null);
+      setDuracao("");
     } catch (e) {
       console.error("Erro ao adicionar: ", e);
       showMessage("Erro", "Não foi possível salvar o medicamento.");
@@ -155,6 +158,14 @@ export default function CadastroMedicamento() {
             );
           })}
         </View>
+
+        <Text style={styles.label}>DURAÇÃO DO TRATAMENTO</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Ex: 7 dias (vazio = uso contínuo)"
+          value={duracao}
+          onChangeText={setDuracao}
+        />
 
         {previa.length > 0 ? (
           <Text style={styles.previa}>Alarmes todos os dias às: {previa.join(", ")}</Text>

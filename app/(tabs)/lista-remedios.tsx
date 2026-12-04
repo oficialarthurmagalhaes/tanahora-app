@@ -95,6 +95,7 @@ export default function ListaMedicamentos() {
             <Ionicons name="time-outline" size={14} color="#666" />
             <Text style={styles.infoText}> {item.intervalo}: {horarios.join(", ") || item.horario}</Text>
           </View>
+          <Text style={styles.infoText}>Duração: {item.duracao}</Text>
           {proxima ? (
             <Text style={styles.proxima}>
               Próxima dose: {formatarHorario({ hora: proxima.getHours(), minuto: proxima.getMinutes() })}

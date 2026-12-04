@@ -43,14 +43,6 @@ export default function App() {
           href="/lista-remedios"
         />
         <MenuButton
-          title="PRÓXIMO REMÉDIO"
-          subtitle="Veja o alarme da próxima dose."
-          icon="alarm"
-          color="#FCE4EC"
-          iconColor="#C2185B"
-          href="/alarme-remedio"
-        />
-        <MenuButton
           title="MINHAS RECEITAS"
           subtitle="Suas prescrições e contatos médicos."
           icon="file-document-outline"

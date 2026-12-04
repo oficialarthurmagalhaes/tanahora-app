@@ -8,6 +8,8 @@ export interface Medicamento {
   intervaloHoras: number;
   /** Texto do intervalo, ex.: "De 8 em 8 horas". */
   intervalo: string;
+  /** Duração do tratamento, ex.: "7 dias" ou "Uso contínuo". */
+  duracao: string;
 }
 
 export type NovoMedicamento = Omit<Medicamento, "id">;
