@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import {
@@ -16,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { BotoesVoltar } from "@/src/components/BotoesVoltar";
 
 import { Rodape, useEspacoDoRodape } from "@/src/components/Rodape";
 import {
@@ -44,7 +44,6 @@ function confirmar(titulo: string, mensagem: string, aoConfirmar: () => void) {
 }
 
 export default function ListaExercicios() {
-  const navigation = useNavigation();
   const espacoRodape = useEspacoDoRodape();
   const insets = useSafeAreaInsets();
   const [exercicios, setExercicios] = useState<Exercicio[]>([]);
@@ -144,9 +143,7 @@ export default function ListaExercicios() {
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <StatusBar style="dark" />
 
-      <TouchableOpacity style={styles.voltar} onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
-        <Ionicons name="arrow-back-outline" size={30} color="black" />
-      </TouchableOpacity>
+      <BotoesVoltar style={styles.voltar} />
 
       <View style={styles.header}>
         <Text style={styles.titulo}>TREINO DE HOJE</Text>

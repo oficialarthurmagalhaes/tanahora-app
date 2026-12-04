@@ -1,8 +1,8 @@
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useNavigation } from "expo-router";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import { Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { BotoesVoltar } from "@/src/components/BotoesVoltar";
 
 const EMERGENCIAS = [
   { nome: "SAMU", numero: "192", icone: "ambulance" as const, cor: "#E53935" },
@@ -11,17 +11,14 @@ const EMERGENCIAS = [
 ];
 
 export default function TelaSos() {
-  const navigation = useNavigation();
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="dark" />
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
-          <Ionicons name="arrow-back-outline" size={30} color="black" />
-        </TouchableOpacity>
+        <BotoesVoltar />
         <Text style={styles.headerTitle}>SOS</Text>
-        <View style={{ width: 30 }} />
+        <View style={{ width: 84 }} />
       </View>
 
       <Text style={styles.subtitulo}>Toque para ligar</Text>

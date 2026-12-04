@@ -1,9 +1,10 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useNavigation, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { BotoesVoltar } from "@/src/components/BotoesVoltar";
 
 import { ouvirMedicamentos, removerMedicamento } from "@/src/services/medicamentos";
 import { testarAlarme } from "@/src/services/notificacoes";
@@ -32,8 +33,6 @@ export default function ListaMedicamentos() {
   const [erro, setErro] = useState(false);
   //Para utilizar a navegação entre telas
   const router = useRouter();
-  //Para utilizar a navegação para tela anterior
-  const navigation = useNavigation();
 
   useEffect(() => {
     // Listener em tempo real; é desligado ao sair da tela
@@ -114,9 +113,7 @@ export default function ListaMedicamentos() {
     <SafeAreaView style={styles.container}>
       <StatusBar style="auto" />
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
-          <Ionicons name="arrow-back-outline" size={30} color="black" />
-        </TouchableOpacity>
+        <BotoesVoltar />
 
         <Text style={styles.headerTitle}>MEUS REMÉDIOS</Text>
 

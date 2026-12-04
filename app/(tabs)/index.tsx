@@ -1,5 +1,5 @@
 import {FontAwesome5, MaterialCommunityIcons,} from "@expo/vector-icons";
-import { useNavigation, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {ScrollView, StyleSheet, Text, TouchableOpacity, View,} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,8 +9,6 @@ import { Rodape, useEspacoDoRodape } from "@/src/components/Rodape";
 export default function App() {
   //Para utilizar a navegação entre telas
   const router = useRouter();
-  //Para utilizar a navegação para tela anterior
-  const navigation = useNavigation();
   const espacoRodape = useEspacoDoRodape();
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>

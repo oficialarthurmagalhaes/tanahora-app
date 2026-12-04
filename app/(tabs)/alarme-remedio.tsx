@@ -1,9 +1,10 @@
-import { FontAwesome5, MaterialCommunityIcons } from "@expo/vector-icons";
+import { FontAwesome5, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Animated, Dimensions, PanResponder, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useIrParaInicio, useVoltar } from "@/src/components/BotoesVoltar";
 
 import { ouvirMedicamentos, registrarDoseTomada } from "@/src/services/medicamentos";
 import type { Medicamento } from "@/src/types/medicamento";
@@ -80,7 +81,8 @@ export default function AlarmScreen() {
     return proximaDoseGeral(medicamentos, new Date());
   }, [medicamentos, id, abertoEm]);
 
-  const voltar = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const voltar = useVoltar();
+  const irParaInicio = useIrParaInicio();
 
   const confirmar = async () => {
     if (!alvo) return;
@@ -128,6 +130,9 @@ export default function AlarmScreen() {
     <SafeAreaView style={styles.container}>
       <StatusBar style="dark" />
 
+      <TouchableOpacity style={styles.inicio} onPress={irParaInicio} accessibilityLabel="Ir para a tela inicial">
+        <Ionicons name="home-outline" size={30} color="#000" />
+      </TouchableOpacity>
       <TouchableOpacity style={styles.fechar} onPress={voltar} accessibilityLabel="Fechar">
         <MaterialCommunityIcons name="close" size={32} color="#000" />
       </TouchableOpacity>
@@ -265,6 +270,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     elevation: 3,
   },
+  inicio: { position: 'absolute', top: 10, left: 15, padding: 10, zIndex: 1 },
   fechar: { position: 'absolute', top: 10, right: 15, padding: 10, zIndex: 1 },
   confirmadoBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'white', padding: 15, borderRadius: 30 },
   confirmadoText: { fontSize: 22, fontWeight: 'bold', color: '#2E7D32' },
