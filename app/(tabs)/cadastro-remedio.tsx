@@ -2,19 +2,27 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
-import {Alert, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,} from "react-native";
+import { Alert, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// Importe a configuração do Firebase
-import { addDoc, collection } from "firebase/firestore";
-import { db } from "../config/firebaseConfig";
+import { adicionarMedicamento } from "@/src/services/medicamentos";
+import { agendarAlarmesDoMedicamento, pedirPermissaoNotificacoes } from "@/src/services/notificacoes";
+import {
+  INTERVALOS_HORAS,
+  formatarHorario,
+  formatarIntervalo,
+  horariosDoDia,
+  mascararHorario,
+  parseHorario,
+} from "@/src/utils/doses";
 
 export default function CadastroMedicamento() {
-  // 1. Estados separados para cada campo
   const [nome, setNome] = useState("");
   const [dosagem, setDosagem] = useState("");
   const [horario, setHorario] = useState("");
-  const [intervalo, setIntervalo] = useState("");
+  const [intervaloHoras, setIntervaloHoras] = useState<number | null>(null);
+  const [duracao, setDuracao] = useState("");
+  const [salvando, setSalvando] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const successTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   //Para utilizar a navegação para a tela anterior
@@ -36,85 +44,139 @@ export default function CadastroMedicamento() {
     }
   };
 
-  // 2. Função para salvar no Firebase
-  const handleCadastro = async () => {
-    console.log("handleCadastro acionado", { nome, dosagem, horario, intervalo });
+  const horarioValido = parseHorario(horario);
+  const previa =
+    horarioValido && intervaloHoras
+      ? horariosDoDia(formatarHorario(horarioValido), intervaloHoras).map(formatarHorario)
+      : [];
 
-    if (!nome || !dosagem || !horario || !intervalo ) {
+  const handleCadastro = async () => {
+    if (!nome.trim() || !dosagem.trim() || !horario || !intervaloHoras) {
       showMessage("Erro", "Preencha todos os campos!");
       return;
     }
+    if (!horarioValido) {
+      showMessage("Horário inválido", "Digite o horário no formato 08:00.");
+      return;
+    }
 
+    setSalvando(true);
     try {
-      await addDoc(collection(db, "medicamentos"), {
-        nome: nome,
-        dosagem: dosagem,
-        horario: horario,
-        intervalo: intervalo,
-        createdAt: new Date(),
+      const med = await adicionarMedicamento({
+        nome: nome.trim(),
+        dosagem: dosagem.trim(),
+        horario: formatarHorario(horarioValido),
+        intervaloHoras,
+        intervalo: formatarIntervalo(intervaloHoras),
+        duracao: duracao.trim() || "Uso contínuo",
       });
 
-      console.log("Cadastro realizado com sucesso");
-      setSuccessMessage("Medicamento cadastrado!");
+      let aviso = "";
+      if (Platform.OS !== "web") {
+        if (await pedirPermissaoNotificacoes()) {
+          await agendarAlarmesDoMedicamento(med);
+          aviso = ` Alarmes às ${previa.join(", ")}.`;
+        } else {
+          aviso = " Ative as notificações do app para receber os alarmes.";
+        }
+      }
+
+      setSuccessMessage(`Medicamento cadastrado!${aviso}`);
       if (successTimer.current) {
         clearTimeout(successTimer.current);
       }
       successTimer.current = setTimeout(() => {
         setSuccessMessage("");
-      }, 3000);
+      }, 5000);
       // Limpar campos
       setNome("");
       setDosagem("");
       setHorario("");
-      setIntervalo("");
+      setIntervaloHoras(null);
+      setDuracao("");
     } catch (e) {
       console.error("Erro ao adicionar: ", e);
       showMessage("Erro", "Não foi possível salvar o medicamento.");
+    } finally {
+      setSalvando(false);
     }
   };
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="auto" />
 
       {/* Cabeçalho*/}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
+        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
           <Ionicons name="arrow-back-outline" size={36} color="black" />
         </TouchableOpacity>
+        <Text style={styles.headerTitle}>NOVO REMÉDIO</Text>
+        <View style={{ width: 36 }} />
       </View>
 
-      {/* Menu Principal */}
-      <ScrollView contentContainerStyle={styles.menuList}>
+      <ScrollView contentContainerStyle={styles.menuList} keyboardShouldPersistTaps="handled">
         <Text style={styles.label}>NOME DO MEDICAMENTO</Text>
         <TextInput
           style={styles.input}
           placeholder="Ex: Dipirona"
           value={nome}
-          onChangeText={setNome} // Atualiza o estado nome
+          onChangeText={setNome}
+          autoCapitalize="words"
         />
         <Text style={styles.label}>DOSAGEM</Text>
         <TextInput
           style={styles.input}
-          placeholder="Ex: 20mg"
+          placeholder="Ex: 1 comprimido de 20mg"
           value={dosagem}
-          onChangeText={setDosagem} // Atualiza o estado dosagem
+          onChangeText={setDosagem}
         />
-        <Text style={styles.label}>HORÁRIO</Text>
+        <Text style={styles.label}>HORÁRIO DA PRIMEIRA DOSE</Text>
         <TextInput
           style={styles.input}
-          placeholder="Ex: 12:00h"
+          placeholder="Ex: 08:00"
           value={horario}
-          onChangeText={setHorario} // Atualiza o estado intervalo
+          onChangeText={(t) => setHorario(mascararHorario(t))}
+          keyboardType="number-pad"
+          maxLength={5}
         />
         <Text style={styles.label}>INTERVALO</Text>
+        <View style={styles.chips}>
+          {INTERVALOS_HORAS.map((h) => {
+            const ativo = intervaloHoras === h;
+            return (
+              <TouchableOpacity
+                key={h}
+                style={[styles.chip, ativo && styles.chipAtivo]}
+                onPress={() => setIntervaloHoras(h)}
+                accessibilityState={{ selected: ativo }}
+              >
+                <Text style={[styles.chipText, ativo && styles.chipTextAtivo]}>
+                  {h === 24 ? "1x ao dia" : `${h} em ${h}h`}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Text style={styles.label}>DURAÇÃO DO TRATAMENTO</Text>
         <TextInput
           style={styles.input}
-          placeholder="Ex: De 8 em 8 horas"
-          value={intervalo}
-          onChangeText={setIntervalo} // Atualiza o estado intervalo
+          placeholder="Ex: 7 dias (vazio = uso contínuo)"
+          value={duracao}
+          onChangeText={setDuracao}
         />
-        <TouchableOpacity style={styles.buttonCadastrar} onPress={handleCadastro}>
-          <Text style={styles.text}>CADASTRAR MEDICAMENTO</Text>
+
+        {previa.length > 0 ? (
+          <Text style={styles.previa}>Alarmes todos os dias às: {previa.join(", ")}</Text>
+        ) : null}
+
+        <TouchableOpacity
+          style={[styles.buttonCadastrar, salvando && { opacity: 0.6 }]}
+          onPress={handleCadastro}
+          disabled={salvando}
+        >
+          <Text style={styles.text}>{salvando ? "SALVANDO..." : "CADASTRAR MEDICAMENTO"}</Text>
           <Ionicons name="add-circle" size={24} color="#f0f0f0" />
         </TouchableOpacity>
         {successMessage ? (
@@ -144,6 +206,20 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 20,
     marginBottom: 20,
   },
+  headerTitle: { fontSize: 22, fontWeight: "bold", color: "#333" },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 15 },
+  chip: {
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    backgroundColor: "white",
+    borderWidth: 2,
+    borderColor: "#ddd",
+  },
+  chipAtivo: { backgroundColor: "#E53935", borderColor: "#E53935" },
+  chipText: { fontSize: 18, fontWeight: "600", color: "#333" },
+  chipTextAtivo: { color: "white" },
+  previa: { fontSize: 16, color: "#444", marginBottom: 5, paddingHorizontal: 5 },
   sosButton: {
     backgroundColor: "#E53935",
     width: 70,

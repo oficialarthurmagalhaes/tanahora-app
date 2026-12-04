@@ -8,7 +8,7 @@ import { StatusBar } from "expo-status-bar";
 
 // Importe sua configuração
 import { collection, onSnapshot, query, orderBy, Timestamp } from "firebase/firestore";
-import { db } from "../config/firebaseConfig";
+import { db } from "@/src/config/firebase";
 
 // Interface para TypeScript (opcional, mas recomendado)
 interface Receita {

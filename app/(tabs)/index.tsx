@@ -74,7 +74,7 @@ export default function App() {
 
         <View style={styles.divider} />
         
-        <TouchableOpacity style={styles.footerItem}>
+        <TouchableOpacity style={styles.footerItem} onPress={() => router.navigate("/tela-meta-agua" as any)}>
           <Ionicons name="water-outline" size={30} color="black" />
           <Text style={styles.footerText}>ÁGUA</Text>
         </TouchableOpacity>

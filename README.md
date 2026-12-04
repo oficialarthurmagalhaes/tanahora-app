@@ -36,11 +36,13 @@ Aplicativo mobile de **lembrete de remédios pensado para idosos**. Ele mostra q
    - Crie um projeto no [Console do Firebase](https://console.firebase.google.com/) e ative o **Firestore**
    - Copie o modelo de configuração:
      ```bash
-     cp app/config/firebaseConfig.example.js app/config/firebaseConfig.js
+     cp .env.example .env.local
      ```
-   - Preencha `app/config/firebaseConfig.js` com os dados do seu projeto (Configurações do projeto > Seus apps)
+   - Preencha o `.env.local` com os dados do seu projeto (Configurações do projeto > Seus apps)
 
-   > O `firebaseConfig.js` está no `.gitignore`, então suas chaves não são enviadas ao GitHub.
+   > O `.env.local` está no `.gitignore`, então suas chaves não são enviadas ao GitHub.
+
+   > **Alarmes:** os lembretes usam notificações locais (`expo-notifications`). Na primeira vez que cadastrar um remédio, permita as notificações. Na lista de remédios, o botão **Testar alarme** dispara um alarme em 5 segundos.
 
 3. Inicie o app:
    ```bash
@@ -61,11 +63,16 @@ app/
 │   ├── lista-atividades.tsx   # exercícios
 │   ├── tela-meta-agua.tsx     # meta de água
 │   └── tela-sos.tsx           # emergência
-└── config/
-    └── firebaseConfig.example.js
+src/
+├── config/firebase.ts         # conexão com o Firebase (lê o .env.local)
+├── services/
+│   ├── medicamentos.ts        # leitura e gravação de remédios no Firestore
+│   └── notificacoes.ts        # agendamento dos alarmes
+├── types/medicamento.ts
+└── utils/doses.ts             # cálculo dos horários das doses
 ```
 
-O Firestore usa as coleções `medicamentos`, `receitas` e `exercicios`.
+O Firestore usa as coleções `medicamentos`, `doses_tomadas`, `agua`, `receitas` e `exercicios`.
 
 ## 🤝 Equipe
 

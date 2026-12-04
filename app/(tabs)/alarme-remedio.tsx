@@ -1,23 +1,146 @@
-import { StyleSheet, Text, View, Dimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { StatusBar } from 'expo-status-bar';
-import { MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
+import { FontAwesome5, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Animated, Dimensions, PanResponder, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-const { width } = Dimensions.get('window');
+import { ouvirMedicamentos, registrarDoseTomada } from "@/src/services/medicamentos";
+import type { Medicamento } from "@/src/types/medicamento";
+import { formatarHorario, proximaDose, proximaDoseGeral } from "@/src/utils/doses";
+
+const { width } = Dimensions.get("window");
+const TRACK_WIDTH = width * 0.8;
+const THUMB_WIDTH = 100;
+const TRACK_PADDING = 5;
+const MAX_SLIDE = TRACK_WIDTH - THUMB_WIDTH - TRACK_PADDING * 2;
+
+/** Botão de deslizar para confirmar que tomou o remédio. */
+function DeslizarParaConfirmar({ onConfirmar, desativado }: { onConfirmar: () => void; desativado?: boolean }) {
+  const x = useRef(new Animated.Value(0)).current;
+  const confirmarRef = useRef(onConfirmar);
+  useEffect(() => {
+    confirmarRef.current = onConfirmar;
+  }, [onConfirmar]);
+
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderMove: (_, g) => x.setValue(Math.max(0, Math.min(MAX_SLIDE, g.dx))),
+        onPanResponderRelease: (_, g) => {
+          if (g.dx >= MAX_SLIDE * 0.85) {
+            Animated.timing(x, { toValue: MAX_SLIDE, duration: 100, useNativeDriver: false }).start(() =>
+              confirmarRef.current()
+            );
+          } else {
+            Animated.spring(x, { toValue: 0, useNativeDriver: false }).start();
+          }
+        },
+      }),
+    [x]
+  );
+
+  return (
+    <View style={styles.track} pointerEvents={desativado ? "none" : "auto"}>
+      <Animated.View style={[styles.thumb, { transform: [{ translateX: x }] }]} {...pan.panHandlers}>
+        <MaterialCommunityIcons name="chevron-right" size={30} color="#5C6BC0" />
+      </Animated.View>
+    </View>
+  );
+}
 
 export default function AlarmScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const router = useRouter();
+  const [medicamentos, setMedicamentos] = useState<Medicamento[] | null>(null);
+  const [agora, setAgora] = useState(() => new Date());
+  const [confirmado, setConfirmado] = useState(false);
+
+  useEffect(() => ouvirMedicamentos(setMedicamentos, () => setMedicamentos([])), []);
+
+  // Atualiza o relógio a cada 30 segundos
+  useEffect(() => {
+    const t = setInterval(() => setAgora(new Date()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
+  // A dose mostrada fica fixa enquanto a tela estiver aberta,
+  // para não pular para a próxima enquanto a pessoa ainda não confirmou.
+  const [abertoEm] = useState(() => new Date(Date.now() - 60 * 60 * 1000));
+  const alvo = useMemo(() => {
+    if (!medicamentos) return null;
+    if (id) {
+      const med = medicamentos.find((m) => m.id === id);
+      if (med) {
+        const quando = proximaDose(med, abertoEm);
+        return quando ? { medicamento: med, quando } : null;
+      }
+    }
+    return proximaDoseGeral(medicamentos, new Date());
+  }, [medicamentos, id, abertoEm]);
+
+  const voltar = () => (router.canGoBack() ? router.back() : router.replace("/"));
+
+  const confirmar = async () => {
+    if (!alvo) return;
+    setConfirmado(true);
+    try {
+      await registrarDoseTomada(alvo.medicamento, alvo.quando);
+    } catch (e) {
+      console.error("Erro ao registrar dose:", e);
+    }
+    setTimeout(voltar, 2000);
+  };
+
+  if (medicamentos === null) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ActivityIndicator size="large" color="#3949AB" style={{ marginTop: 100 }} />
+      </SafeAreaView>
+    );
+  }
+
+  if (!alvo) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar style="dark" />
+        <View style={styles.header}>
+          <Text style={styles.clockText}>{formatarHorario({ hora: agora.getHours(), minuto: agora.getMinutes() })}</Text>
+          <Text style={styles.subtitle}>NENHUM REMÉDIO</Text>
+        </View>
+        <TouchableOpacity style={styles.botao} onPress={() => router.replace("/cadastro-remedio" as any)}>
+          <Text style={styles.botaoText}>CADASTRAR REMÉDIO</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.botaoSecundario} onPress={voltar}>
+          <Text style={styles.botaoSecundarioText}>Voltar</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
+
+  const { medicamento, quando } = alvo;
+  const horaDose = formatarHorario({ hora: quando.getHours(), minuto: quando.getMinutes() });
+  const minutosAte = Math.round((quando.getTime() - agora.getTime()) / 60000);
+  const subtitulo = minutosAte <= 0 ? "TÁ NA HORA!" : "PRÓXIMO REMÉDIO";
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="dark" />
-      
+
+      <TouchableOpacity style={styles.fechar} onPress={voltar} accessibilityLabel="Fechar">
+        <MaterialCommunityIcons name="close" size={32} color="#000" />
+      </TouchableOpacity>
+
       <View style={styles.header}>
-        <Text style={styles.clockText}>12:00</Text>
-        <Text style={styles.subtitle}>PRÓXIMO REMÉDIO</Text>
+        <Text style={styles.clockText}>{horaDose}</Text>
+        <Text style={styles.subtitle}>{subtitulo}</Text>
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.medName}>ANLODIPINO</Text>
-        
+        <Text style={styles.medName}>{medicamento.nome.toUpperCase()}</Text>
+
         <View style={styles.imageContainer}>
           <MaterialCommunityIcons name="package-variant" size={80} color="#5C6BC0" />
           <MaterialCommunityIcons name="pill" size={80} color="#D1D1D1" />
@@ -25,28 +148,28 @@ export default function AlarmScreen() {
 
         <View style={styles.instructionContainer}>
           <Text style={styles.instructionText}>
-            Tomar 1 comprimido de <Text style={styles.boldText}>5mg.</Text>
+            Tomar <Text style={styles.boldText}>{medicamento.dosagem}.</Text>
           </Text>
-          <Text style={styles.medicalAdvice}>
-            Siga a orientação do seu médico.
-          </Text>
+          <Text style={styles.medicalAdvice}>Siga a orientação do seu médico.</Text>
         </View>
       </View>
 
       <View style={styles.slideArea}>
-        <Text style={styles.slideInstructions}>
-          DESLIZE PARA CONFIRMAR QUE TOMOU →
-        </Text>
-        
-        <View style={styles.track}>
-          <View style={styles.thumb}>
-            <MaterialCommunityIcons name="chevron-right" size={30} color="#5C6BC0" />
+        {confirmado ? (
+          <View style={styles.confirmadoBox}>
+            <MaterialCommunityIcons name="check-circle" size={40} color="#2E7D32" />
+            <Text style={styles.confirmadoText}>Dose registrada!</Text>
           </View>
-        </View>
+        ) : (
+          <>
+            <Text style={styles.slideInstructions}>DESLIZE PARA CONFIRMAR QUE TOMOU →</Text>
+            <DeslizarParaConfirmar onConfirmar={confirmar} />
+          </>
+        )}
       </View>
 
-      <View style={styles.handContainer}>
-         <FontAwesome5 name="hand-holding" size={100} color="#F5CBA7" />
+      <View style={styles.handContainer} pointerEvents="none">
+        <FontAwesome5 name="hand-holding" size={100} color="#F5CBA7" />
       </View>
     </SafeAreaView>
   );
@@ -127,15 +250,15 @@ const styles = StyleSheet.create({
     color: '#000',
   },
   track: {
-    width: width * 0.8,
+    width: TRACK_WIDTH,
     height: 60,
     backgroundColor: 'rgba(0,0,0,0.1)',
     borderRadius: 30,
     justifyContent: 'center',
-    padding: 5,
+    padding: TRACK_PADDING,
   },
   thumb: {
-    width: 100,
+    width: THUMB_WIDTH,
     height: 50,
     backgroundColor: 'white',
     borderRadius: 25,
@@ -143,6 +266,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     elevation: 3,
   },
+  fechar: { position: 'absolute', top: 10, right: 15, padding: 10, zIndex: 1 },
+  confirmadoBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'white', padding: 15, borderRadius: 30 },
+  confirmadoText: { fontSize: 22, fontWeight: 'bold', color: '#2E7D32' },
+  botao: { marginTop: 40, backgroundColor: '#E53935', paddingVertical: 18, paddingHorizontal: 30, borderRadius: 12 },
+  botaoText: { color: 'white', fontWeight: 'bold', fontSize: 20 },
+  botaoSecundario: { marginTop: 20, padding: 10 },
+  botaoSecundarioText: { fontSize: 18, color: '#333' },
   handContainer: {
     position: 'absolute',
     bottom: -20,
