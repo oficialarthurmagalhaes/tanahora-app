@@ -179,8 +179,8 @@ function OpcaoCopo({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "white", alignItems: "center" },
-  voltar: { position: "absolute", top: 50, left: 15, padding: 5, zIndex: 1 },
-  titulo: { fontSize: 46, fontWeight: "900", color: "#111", marginTop: 30 },
+  voltar: { alignSelf: "flex-start", marginLeft: 15, marginTop: 10, padding: 5 },
+  titulo: { fontSize: 46, fontWeight: "900", color: "#111" },
   meta: { fontSize: 40, fontWeight: "900", color: "#111", marginBottom: 20 },
   linha: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 10 },
   opcao: { alignItems: "center", width: 105, marginBottom: 20 },

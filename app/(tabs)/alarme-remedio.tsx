@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     elevation: 3,
   },
-  fechar: { position: 'absolute', top: 50, right: 20, padding: 10, zIndex: 1 },
+  fechar: { position: 'absolute', top: 10, right: 15, padding: 10, zIndex: 1 },
   confirmadoBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'white', padding: 15, borderRadius: 30 },
   confirmadoText: { fontSize: 22, fontWeight: 'bold', color: '#2E7D32' },
   botao: { marginTop: 40, backgroundColor: '#E53935', paddingVertical: 18, paddingHorizontal: 30, borderRadius: 12 },
