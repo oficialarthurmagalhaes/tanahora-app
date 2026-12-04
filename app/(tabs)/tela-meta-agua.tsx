@@ -1,10 +1,10 @@
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useNavigation } from "expo-router";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { type ReactNode, useEffect, useState } from "react";
 import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { BotoesVoltar } from "@/src/components/BotoesVoltar";
 
 import { Rodape } from "@/src/components/Rodape";
 import { aposLogin, authPronta, db } from "@/src/config/firebase";
@@ -24,7 +24,6 @@ function formatarLitros(ml: number) {
 }
 
 export default function MetaAgua() {
-  const navigation = useNavigation();
   const [consumidoMl, setConsumidoMl] = useState(0);
   const [hoje] = useState(chaveDoDia);
   const [outroAberto, setOutroAberto] = useState(false);
@@ -72,9 +71,7 @@ export default function MetaAgua() {
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <StatusBar style="dark" />
 
-      <TouchableOpacity style={styles.voltar} onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
-        <Ionicons name="arrow-back-outline" size={30} color="black" />
-      </TouchableOpacity>
+      <BotoesVoltar style={styles.voltar} />
 
       <Text style={styles.titulo}>META DIÁRIA</Text>
       <Text style={styles.meta}>{formatarLitros(META_ML)}</Text>

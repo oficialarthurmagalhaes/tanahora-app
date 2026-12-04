@@ -1,9 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
 import { Alert, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { BotoesVoltar } from "@/src/components/BotoesVoltar";
 
 import { adicionarMedicamento } from "@/src/services/medicamentos";
 import { agendarAlarmesDoMedicamento, pedirPermissaoNotificacoes } from "@/src/services/notificacoes";
@@ -25,8 +25,6 @@ export default function CadastroMedicamento() {
   const [salvando, setSalvando] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const successTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  //Para utilizar a navegação para a tela anterior
-  const navigation = useNavigation();
 
   useEffect(() => {
     return () => {
@@ -108,11 +106,9 @@ export default function CadastroMedicamento() {
 
       {/* Cabeçalho*/}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
-          <Ionicons name="arrow-back-outline" size={36} color="black" />
-        </TouchableOpacity>
+        <BotoesVoltar />
         <Text style={styles.headerTitle}>NOVO REMÉDIO</Text>
-        <View style={{ width: 36 }} />
+        <View style={{ width: 84 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.menuList} keyboardShouldPersistTaps="handled">

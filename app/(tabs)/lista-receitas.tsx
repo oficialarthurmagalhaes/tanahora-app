@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { FontAwesome5, Ionicons, MaterialCommunityIcons, Fontisto } from "@expo/vector-icons";
-import { useNavigation, useRouter } from "expo-router";
+import { BotoesVoltar } from "@/src/components/BotoesVoltar";
+import { FontAwesome5, MaterialCommunityIcons, Fontisto } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 
 
 // Importe sua configuração
-import { collection, onSnapshot, query, orderBy, Timestamp } from "firebase/firestore";
+import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { aposLogin, db } from "@/src/config/firebase";
 
 // Interface para TypeScript (opcional, mas recomendado)
@@ -27,8 +28,6 @@ export default function ListaReceitas() {
   
   //Para utilizar a navegação entre telas
   const router = useRouter();
-  //Para utilizar a navegação para a tela anterior
-  const navigation = useNavigation();
 
   useEffect(() => {
     // Criamos uma consulta ordenada pela data de criação (se você salvou createdAt)
@@ -78,9 +77,7 @@ export default function ListaReceitas() {
     <SafeAreaView style={styles.container}>
       <StatusBar style="auto" />
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back-outline" size={30} color="black" />
-        </TouchableOpacity>
+        <BotoesVoltar />
 
         <Text style={styles.headerTitle}>MINHAS RECEITAS</Text>
         
