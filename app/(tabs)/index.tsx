@@ -43,6 +43,14 @@ export default function App() {
           href="/lista-remedios"
         />
         <MenuButton
+          title="PRÓXIMO REMÉDIO"
+          subtitle="Veja o alarme da próxima dose."
+          icon="alarm"
+          color="#FCE4EC"
+          iconColor="#C2185B"
+          href="/alarme-remedio"
+        />
+        <MenuButton
           title="MINHAS RECEITAS"
           subtitle="Suas prescrições e contatos médicos."
           icon="file-document-outline"
@@ -74,7 +82,7 @@ export default function App() {
 
         <View style={styles.divider} />
         
-        <TouchableOpacity style={styles.footerItem}>
+        <TouchableOpacity style={styles.footerItem} onPress={() => router.navigate("/tela-meta-agua" as any)}>
           <Ionicons name="water-outline" size={30} color="black" />
           <Text style={styles.footerText}>ÁGUA</Text>
         </TouchableOpacity>

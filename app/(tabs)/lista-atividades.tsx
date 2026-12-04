@@ -7,7 +7,7 @@ import { StatusBar } from "expo-status-bar";
 
 // Firebase
 import { collection, onSnapshot, query, orderBy, doc, updateDoc } from "firebase/firestore";
-import { db } from "../config/firebaseConfig";
+import { db } from "@/src/config/firebase";
 
 interface Exercicio {
   id: string;

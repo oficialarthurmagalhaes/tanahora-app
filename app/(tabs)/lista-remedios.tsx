@@ -1,81 +1,129 @@
-import React, { useEffect, useState } from "react";
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useNavigation, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, FlatList, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
+import { ouvirMedicamentos, removerMedicamento } from "@/src/services/medicamentos";
+import { testarAlarme } from "@/src/services/notificacoes";
+import type { Medicamento } from "@/src/types/medicamento";
+import { formatarHorario, horariosDoDia, proximaDose } from "@/src/utils/doses";
 
-// Importe sua configuração
-import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
-import { db } from "../config/firebaseConfig";
+function confirmar(titulo: string, mensagem: string, aoConfirmar: () => void) {
+  if (Platform.OS === "web") {
+    if (window.confirm(`${titulo}\n\n${mensagem}`)) aoConfirmar();
+    return;
+  }
+  Alert.alert(titulo, mensagem, [
+    { text: "Cancelar", style: "cancel" },
+    { text: "Apagar", style: "destructive", onPress: aoConfirmar },
+  ]);
+}
 
-// Interface para TypeScript (opcional, mas recomendado)
-interface Medicamento {
-  id: string;
-  nome: string;
-  dosagem: string;
-  horario: string;
-  intervalo: string;
+function avisar(titulo: string, mensagem: string) {
+  if (Platform.OS === "web") window.alert(`${titulo}\n\n${mensagem}`);
+  else Alert.alert(titulo, mensagem);
 }
 
 export default function ListaMedicamentos() {
   const [medicamentos, setMedicamentos] = useState<Medicamento[]>([]);
   const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState(false);
   //Para utilizar a navegação entre telas
   const router = useRouter();
   //Para utilizar a navegação para tela anterior
   const navigation = useNavigation();
 
   useEffect(() => {
-    // Criamos uma consulta ordenada pela data de criação (se você salvou createdAt)
-    const q = query(collection(db, "medicamentos"), orderBy("createdAt", "desc"));
-
-    // Listener em tempo real
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const lista: Medicamento[] = [];
-      querySnapshot.forEach((doc) => {
-        lista.push({ id: doc.id, ...doc.data() } as Medicamento);
-      });
-      
-      setMedicamentos(lista);
-      setLoading(false);
-    }, (error) => {
-      console.error("Erro ao buscar medicamentos:", error);
-      setLoading(false);
-    });
-
-    return () => unsubscribe(); // Desativa o listener ao sair da tela
+    // Listener em tempo real; é desligado ao sair da tela
+    return ouvirMedicamentos(
+      (lista) => {
+        setMedicamentos(lista);
+        setErro(false);
+        setLoading(false);
+      },
+      () => {
+        setErro(true);
+        setLoading(false);
+      }
+    );
   }, []);
 
-  const renderItem = ({ item }: { item: Medicamento }) => (
-    <View style={styles.card}>
-      <View style={[styles.iconContainer, { backgroundColor: "#E3F2FD" }]}>
-        <Ionicons name="medical" size={30} color="#1976D2" />
-      </View>
-      
-      <View style={styles.cardTextContainer}>
-        <Text style={styles.cardTitle}>{item.nome}</Text>
-        <Text style={styles.cardSubtitle}>Dosagem: {item.dosagem}</Text>
-        
-        <View style={styles.infoRow}>
-          <Ionicons name="time-outline" size={14} color="#666" />
-          <Text style={styles.infoText}> {item.horario} - {item.intervalo}</Text>
+  const apagar = (item: Medicamento) =>
+    confirmar("Apagar remédio", `Deseja apagar ${item.nome}? Os alarmes dele serão cancelados.`, () => {
+      removerMedicamento(item.id).catch((e) => {
+        console.error("Erro ao apagar:", e);
+        avisar("Erro", "Não foi possível apagar o medicamento.");
+      });
+    });
+
+  const testar = async () => {
+    const primeiro = medicamentos[0];
+    if (!primeiro) return;
+    if (Platform.OS === "web") {
+      router.push(`/alarme-remedio?id=${primeiro.id}` as any);
+      return;
+    }
+    const ok = await testarAlarme(primeiro);
+    avisar(
+      ok ? "Alarme de teste" : "Notificações desativadas",
+      ok
+        ? "O alarme vai tocar em 5 segundos. Pode bloquear a tela."
+        : "Ative as notificações do app nas configurações do celular."
+    );
+  };
+
+  const renderItem = ({ item }: { item: Medicamento }) => {
+    const proxima = proximaDose(item);
+    const horarios = horariosDoDia(item.horario, item.intervaloHoras).map(formatarHorario);
+    return (
+      <TouchableOpacity
+        style={styles.card}
+        onPress={() => router.push(`/alarme-remedio?id=${item.id}` as any)}
+        accessibilityLabel={`${item.nome}, abrir alarme`}
+      >
+        <View style={[styles.iconContainer, { backgroundColor: "#E3F2FD" }]}>
+          <Ionicons name="medical" size={30} color="#1976D2" />
         </View>
-      </View>
-    </View>
-  );
+
+        <View style={styles.cardTextContainer}>
+          <Text style={styles.cardTitle}>{item.nome}</Text>
+          <Text style={styles.cardSubtitle}>Dosagem: {item.dosagem}</Text>
+
+          <View style={styles.infoRow}>
+            <Ionicons name="time-outline" size={14} color="#666" />
+            <Text style={styles.infoText}> {item.intervalo}: {horarios.join(", ") || item.horario}</Text>
+          </View>
+          {proxima ? (
+            <Text style={styles.proxima}>
+              Próxima dose: {formatarHorario({ hora: proxima.getHours(), minuto: proxima.getMinutes() })}
+            </Text>
+          ) : null}
+        </View>
+
+        <TouchableOpacity onPress={() => apagar(item)} style={styles.botaoApagar} accessibilityLabel={`Apagar ${item.nome}`}>
+          <Ionicons name="trash-outline" size={26} color="#E53935" />
+        </TouchableOpacity>
+      </TouchableOpacity>
+    );
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="auto" />
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
+        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
           <Ionicons name="arrow-back-outline" size={30} color="black" />
         </TouchableOpacity>
 
         <Text style={styles.headerTitle}>MEUS REMÉDIOS</Text>
-        
-        <TouchableOpacity style={styles.botaoCadastrarRemedio} onPress={() => router.navigate('/(tabs)/cadastro-remedio')}>
+
+        <TouchableOpacity
+          style={styles.botaoCadastrarRemedio}
+          onPress={() => router.navigate("/cadastro-remedio" as any)}
+          accessibilityLabel="Cadastrar remédio"
+        >
           <MaterialCommunityIcons name="plus" size={50} color="white" />
         </TouchableOpacity>
       </View>
@@ -89,7 +137,17 @@ export default function ListaMedicamentos() {
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>Nenhum medicamento cadastrado.</Text>
+            <Text style={styles.emptyText}>
+              {erro ? "Não foi possível carregar os remédios." : "Nenhum medicamento cadastrado."}
+            </Text>
+          }
+          ListFooterComponent={
+            medicamentos.length > 0 ? (
+              <TouchableOpacity style={styles.botaoTestar} onPress={testar}>
+                <Ionicons name="alarm-outline" size={22} color="#5C6BC0" />
+                <Text style={styles.botaoTestarText}>Testar alarme</Text>
+              </TouchableOpacity>
+            ) : null
           }
         />
       )}
@@ -146,5 +204,16 @@ const styles = StyleSheet.create({
   cardSubtitle: { fontSize: 14, color: "#666", marginTop: 2 },
   infoRow: { flexDirection: "row", alignItems: "center", marginTop: 5 },
   infoText: { fontSize: 13, color: "#888" },
+  proxima: { fontSize: 15, fontWeight: "bold", color: "#E53935", marginTop: 4 },
+  botaoApagar: { padding: 10 },
+  botaoTestar: {
+    flexDirection: "row",
+    alignSelf: "center",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 10,
+    padding: 12,
+  },
+  botaoTestarText: { fontSize: 16, color: "#5C6BC0", fontWeight: "600" },
   emptyText: { textAlign: "center", marginTop: 50, color: "#999", fontSize: 16 }
 });
