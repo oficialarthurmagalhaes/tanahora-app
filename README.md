@@ -50,6 +50,29 @@ Aplicativo mobile de **lembrete de remédios pensado para idosos**. Ele mostra q
    ```
    Abra no celular com o app **Expo Go** (lendo o QR Code) ou em um emulador Android/iOS.
 
+## 📲 Gerar o app instalável (APK Android)
+
+O build é feito na nuvem pelo [EAS Build](https://docs.expo.dev/build/introduction/), com uma conta gratuita do Expo.
+
+1. Instale a CLI e entre na sua conta (crie em [expo.dev](https://expo.dev/signup) se não tiver):
+   ```bash
+   npm install -g eas-cli
+   eas login
+   eas init
+   ```
+2. Envie as chaves do Firebase para o EAS (o `.env.local` não vai junto no build, porque está no `.gitignore`). Para cada linha do `.env.local`:
+   ```bash
+   eas env:create --environment preview --visibility plaintext --name EXPO_PUBLIC_FIREBASE_API_KEY --value "sua-chave"
+   ```
+   (repita para `AUTH_DOMAIN`, `PROJECT_ID`, `STORAGE_BUCKET`, `MESSAGING_SENDER_ID` e `APP_ID`)
+3. Gere o APK:
+   ```bash
+   eas build --platform android --profile preview
+   ```
+4. Quando terminar (uns 10 a 20 minutos), o terminal mostra um link e um QR Code. Abra no celular Android, baixe o `.apk` e instale (o Android pede para permitir "instalar apps de fontes desconhecidas").
+
+> O perfil `production` do `eas.json` gera o `.aab` para publicar na Play Store.
+
 ## 🗂️ Estrutura
 
 ```
