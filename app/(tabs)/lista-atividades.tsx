@@ -7,7 +7,7 @@ import { StatusBar } from "expo-status-bar";
 
 // Firebase
 import { collection, onSnapshot, query, orderBy, doc, updateDoc } from "firebase/firestore";
-import { db } from "@/src/config/firebase";
+import { aposLogin, authPronta, db } from "@/src/config/firebase";
 
 interface Exercicio {
   id: string;
@@ -25,24 +25,27 @@ export default function ListaExercicios() {
 
   useEffect(() => {
     // Buscando da coleção de exercícios
-    const q = query(collection(db, "exercicios"), orderBy("createdAt", "desc"));
+    return aposLogin(() => {
+      const q = query(collection(db, "exercicios"), orderBy("createdAt", "desc"));
     
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const lista: Exercicio[] = [];
-      querySnapshot.forEach((doc) => {
-        lista.push({ id: doc.id, ...doc.data() } as Exercicio);
+      const unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const lista: Exercicio[] = [];
+        querySnapshot.forEach((doc) => {
+          lista.push({ id: doc.id, ...doc.data() } as Exercicio);
+        });
+        setExercicios(lista);
+        setLoading(false);
+      }, (error) => {
+        console.error("Erro ao buscar exercícios:", error);
+        setLoading(false);
       });
-      setExercicios(lista);
-      setLoading(false);
-    }, (error) => {
-      console.error("Erro ao buscar exercícios:", error);
-      setLoading(false);
-    });
-    return () => unsubscribe();
+      return unsubscribe;
+    }, () => setLoading(false));
   }, []);
 
   const toggleExercicio = async (item: Exercicio) => {
     try {
+      await authPronta;
       const docRef = doc(db, "exercicios", item.id);
       await updateDoc(docRef, { concluido: !item.concluido });
     } catch (e) {

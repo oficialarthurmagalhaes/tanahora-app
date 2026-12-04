@@ -8,7 +8,7 @@ import { StatusBar } from "expo-status-bar";
 
 // Importe sua configuração
 import { collection, onSnapshot, query, orderBy, Timestamp } from "firebase/firestore";
-import { db } from "@/src/config/firebase";
+import { aposLogin, db } from "@/src/config/firebase";
 
 // Interface para TypeScript (opcional, mas recomendado)
 interface Receita {
@@ -32,23 +32,25 @@ export default function ListaReceitas() {
 
   useEffect(() => {
     // Criamos uma consulta ordenada pela data de criação (se você salvou createdAt)
-    const q = query(collection(db, "receitas"), orderBy("createdAt", "desc"));
+    return aposLogin(() => {
+      const q = query(collection(db, "receitas"), orderBy("createdAt", "desc"));
 
-    // Listener em tempo real
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const lista: Receita[] = [];
-      querySnapshot.forEach((doc) => {
-        lista.push({ id: doc.id, ...doc.data() } as Receita);
-      });
+      // Listener em tempo real
+      const unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const lista: Receita[] = [];
+        querySnapshot.forEach((doc) => {
+          lista.push({ id: doc.id, ...doc.data() } as Receita);
+        });
       
-      setReceitas(lista);
-      setLoading(false);
-    }, (error) => {
-      console.error("Erro ao buscar receitas:", error);
-      setLoading(false);
-    });
+        setReceitas(lista);
+        setLoading(false);
+      }, (error) => {
+        console.error("Erro ao buscar receitas:", error);
+        setLoading(false);
+      });
 
-    return () => unsubscribe(); // Desativa o listener ao sair da tela
+      return unsubscribe;
+    }, () => setLoading(false));
   }, []);
 
   const renderItem = ({ item }: { item: Receita }) => (

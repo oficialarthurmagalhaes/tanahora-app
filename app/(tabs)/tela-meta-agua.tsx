@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { db } from "@/src/config/firebase";
+import { aposLogin, authPronta, db } from "@/src/config/firebase";
 
 const META_ML = 2000;
 const ALTURA_GARRAFA = 260;
@@ -32,24 +32,30 @@ export default function MetaAgua() {
 
   // Lê e acompanha o consumo de hoje no Firestore (coleção "agua", um documento por dia)
   useEffect(() => {
-    return onSnapshot(
-      doc(db, "agua", hoje),
-      (snap) => {
-        const valor = snap.data()?.consumidoMl;
-        if (typeof valor === "number") setConsumidoMl(valor);
-      },
-      (e) => console.error("Erro ao ler meta de água:", e)
+    return aposLogin(() =>
+      onSnapshot(
+        doc(db, "agua", hoje),
+        (snap) => {
+          const valor = snap.data()?.consumidoMl;
+          if (typeof valor === "number") setConsumidoMl(valor);
+        },
+        (e) => console.error("Erro ao ler meta de água:", e),
+      ),
     );
   }, [hoje]);
 
   const adicionar = (ml: number) => {
     const novo = Math.max(0, consumidoMl + ml);
     setConsumidoMl(novo);
-    setDoc(
-      doc(db, "agua", hoje),
-      { consumidoMl: novo, metaMl: META_ML, atualizadoEm: new Date() },
-      { merge: true }
-    ).catch((e) => console.error("Erro ao salvar consumo de água:", e));
+    authPronta
+      .then(() =>
+        setDoc(
+          doc(db, "agua", hoje),
+          { consumidoMl: novo, metaMl: META_ML, atualizadoEm: new Date() },
+          { merge: true },
+        ),
+      )
+      .catch((e) => console.error("Erro ao salvar consumo de água:", e));
   };
 
   const confirmarOutro = () => {

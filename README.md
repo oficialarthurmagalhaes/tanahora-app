@@ -34,6 +34,18 @@ Aplicativo mobile de **lembrete de remédios pensado para idosos**. Ele mostra q
    ```
 2. Configure o Firebase:
    - Crie um projeto no [Console do Firebase](https://console.firebase.google.com/) e ative o **Firestore**
+   - Em **Authentication > Método de login**, ative o provedor **Anônimo** (o app entra sozinho, sem tela de login)
+   - Em **Firestore Database > Regras**, cole as regras abaixo e clique em **Publicar**:
+     ```
+     rules_version = '2';
+     service cloud.firestore {
+       match /databases/{database}/documents {
+         match /{document=**} {
+           allow read, write: if request.auth != null;
+         }
+       }
+     }
+     ```
    - Copie o modelo de configuração:
      ```bash
      cp .env.example .env.local
